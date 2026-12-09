@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101426" />
+    <title>SAUGAT Quest — Sliding Puzzle</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: 'Trebuchet MS', Arial, sans-serif;
+        background: #101426;
+        color: #f6f7ff;
+        font-synthesis: none;
+      }
+      * { box-sizing: border-box; }
+      body {
+        min-height: 100vh;
+        margin: 0;
+        padding: 32px 16px;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(ellipse at 50% 0%, #242d54 0, #151a31 42%, #101426 78%);
+      }
+      .game-card {
+        position: relative;
+        width: min(100%, 480px);
+        padding: 30px;
+        border: 1px solid rgba(255,255,255,.09);
+        border-radius: 24px;
+        background: rgba(24, 30, 54, .92);
+        box-shadow: 0 24px 80px rgba(0,0,0,.35);
+      }
+      .game-header { display: flex; align-items: center; gap: 14px; padding-right: 78px; }
+      .brand-mark {
+        width: 48px;
+        height: 48px;
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        border-radius: 15px;
+        color: #18152c;
+        background: linear-gradient(135deg, #ffd978, #ffae75);
+        font-size: 25px;
+      }
+      .eyebrow, .label { margin: 0; color: #929bbd; font-size: 10px; font-weight: 700; letter-spacing: .16em; }
+      h1 { margin: 2px 0 0; font-size: 26px; letter-spacing: -.04em; }
+      .profile-button {
+        position: absolute;
+        top: 30px;
+        right: 30px;
+        width: 48px;
+        height: 48px;
+        display: grid;
+        place-items: center;
+        border: 1px solid rgba(255,255,255,.14);
+        border-radius: 15px;
+        color: #f6f7ff;
+        background: #2a314f;
+        font-size: 21px;
+        cursor: pointer;
+      }
+      .profile-button:hover { background: #394365; }
+      .profile-button:focus-visible, .tile:focus-visible, .button:focus-visible { outline: 3px solid #78e2d6; outline-offset: 3px; }
+      .profile-panel {
+        position: absolute;
+        z-index: 2;
+        top: 86px;
+        right: 30px;
+        width: min(245px, calc(100% - 60px));
+        padding: 16px;
+        border: 1px solid rgba(255,255,255,.12);
+        border-radius: 15px;
+        background: #252d4c;
+        box-shadow: 0 14px 35px rgba(0,0,0,.35);
+      }
+      .profile-panel[hidden] { display: none; }
+      .profile-panel strong { display: block; margin-bottom: 6px; }
+      .profile-panel p { margin: 0; color: #bac1d9; font-size: 12px; line-height: 1.6; }
+      .level-panel {
+        margin-top: 28px;
+        padding: 15px 16px;
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: center;
+        gap: 14px;
+        border: 1px solid rgba(255,255,255,.07);
+        border-radius: 15px;
+        background: rgba(12, 16, 33, .45);
+      }
+      .level-panel > div:first-child { display: grid; gap: 2px; }
+      .level-panel strong { font-size: 22px; }
+      .progress-track { height: 7px; overflow: hidden; border-radius: 9px; background: #303754; }
+      .progress-bar { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8d79ff, #64d9d1); transition: width .35s ease; }
+      .level-total { color: #929bbd; font-size: 9px; font-weight: 700; white-space: nowrap; }
+      .game-info { margin: 22px 2px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .game-info p { margin: 0; color: #bac1d9; font-size: 13px; }
+      .stats { display: flex; gap: 12px; color: #929bbd; font-size: 11px; white-space: nowrap; }
+      .stats strong { margin-left: 3px; color: #fff; font-variant-numeric: tabular-nums; }
+      .puzzle {
+        --grid-size: 3;
+        display: grid;
+        grid-template-columns: repeat(var(--grid-size), minmax(0, 1fr));
+        gap: 8px;
+        padding: 10px;
+        border-radius: 19px;
+        background: #11162b;
+        touch-action: manipulation;
+      }
+      .tile {
+        aspect-ratio: 1;
+        border: 1px solid rgba(255,255,255,.13);
+        border-radius: 13px;
+        color: #f7f6ff;
+        background: linear-gradient(145deg, #7265df, #574bc1);
+        box-shadow: 0 4px 0 #403a91, 0 7px 14px rgba(0,0,0,.2);
+        font-size: clamp(18px, 6vw, 28px);
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform .12s ease, filter .12s ease, background .2s ease;
+      }
+      .tile:hover:not(:disabled) { filter: brightness(1.15); transform: translateY(-2px); }
+      .tile:disabled { cursor: default; }
+      .tile.empty { border-color: transparent; background: rgba(255,255,255,.035); box-shadow: inset 0 2px 8px rgba(0,0,0,.2); }
+      .puzzle.won .tile:not(.empty) { background: linear-gradient(145deg, #2cae9b, #188a7d); box-shadow: 0 4px 0 #11675f, 0 7px 14px rgba(0,0,0,.2); }
+      .controls { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .sound-button { grid-column: 1 / -1; color: #dce0f4; background: #303754; }
+      .button { min-height: 46px; border: 0; border-radius: 12px; font: 700 12px 'Trebuchet MS', Arial, sans-serif; cursor: pointer; transition: transform .12s ease, filter .12s ease, opacity .12s ease; }
+      .button:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+      .button-secondary { color: #dce0f4; background: #2a314f; }
+      .button-primary { color: #17152c; background: linear-gradient(100deg, #ffd978, #ffb77a); }
+      .button:disabled { opacity: .42; cursor: not-allowed; }
+      .message { min-height: 20px; margin: 15px 0 0; color: #9fa9c9; text-align: center; font-size: 12px; }
+      .message.success { color: #7ce1c9; font-weight: 700; }
+      footer { margin-top: 19px; color: #707a9c; text-align: center; font-size: 10px; }
+      .loading-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: grid;
+        place-items: center;
+        background: #101426;
+        transition: opacity .35s ease, visibility .35s ease;
+      }
+      .loading-screen.is-hidden { opacity: 0; visibility: hidden; }
+      .loading-content { text-align: center; color: #bac1d9; font-size: 13px; }
+      .loader {
+        width: 46px;
+        height: 46px;
+        margin: 0 auto 16px;
+        border: 4px solid #303754;
+        border-top-color: #78e2d6;
+        border-radius: 50%;
+        animation: spin .8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (max-width: 420px) {
+        body { padding: 16px 12px; }
+        .game-card { padding: 22px 18px; }
+        .game-header { padding-right: 62px; }
+        .profile-button { top: 22px; right: 18px; width: 42px; height: 42px; }
+        .profile-panel { top: 72px; right: 18px; }
+        .game-info { align-items: flex-start; flex-direction: column; }
+        .stats { align-self: flex-end; }
+        .puzzle { gap: 6px; padding: 8px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="loadingScreen" class="loading-screen" role="status" aria-live="polite">
+      <div class="loading-content"><div class="loader" aria-hidden="true"></div>Loading your puzzle…</div>
+    </div>
+
+    <main class="game-card">
+      <header class="game-header">
+        <div class="brand-mark" aria-hidden="true">✦</div>
+        <div>
+          <p class="eyebrow">A LITTLE BRAIN TRAINING</p>
+          <h1>Tile Quest</h1>
+        </div>
+      </header>
+      <button id="profileButton" class="profile-button" type="button" aria-label="Open profile" aria-expanded="false" aria-controls="profilePanel">👤</button>
+      <aside id="profilePanel" class="profile-panel" hidden>
+        <strong>Player profile</strong>
+        <p>Current level: <span id="profileLevel">1</span><br />Game developed by Saugat Amgain.</p>
+      </aside>
+
+      <section class="level-panel" aria-label="Level progress">
+        <div><span class="label">LEVEL</span><strong id="levelNumber">1</strong></div>
+        <div class="progress-track" aria-label="Overall progress"><div id="progressBar" class="progress-bar"></div></div>
+        <div class="level-total">OF 500,000</div>
+      </section>
+      <div class="game-info">
+        <p id="levelHint">Put the tiles in order, from 1 to 8.</p>
+        <div class="stats"><span>Moves <strong id="moveCount">0</strong></span><span>Time <strong id="timer">00:00</strong></span></div>
+      </div>
+      <div id="puzzle" class="puzzle" role="grid" aria-label="Sliding number puzzle"></div>
+      <div class="controls">
+        <button id="shuffleButton" class="button button-secondary" type="button">↻ Restart level</button>
+        <button id="nextButton" class="button button-primary" type="button" disabled>Next level →</button>
+        <button id="soundButton" class="button sound-button" type="button" aria-pressed="true">♫ Sound: on</button>
+      </div>
+      <p id="message" class="message" aria-live="polite">Tap a tile next to the empty space to move it.</p>
+      <footer>Your progress is saved on this device.<br />Game developed by Saugat Amgain.</footer>
+    </main>
+
+    <script>
+      const MAX_LEVEL = 500000;
+      const STORAGE_KEY = 'tileQuestProgress';
+      const puzzleElement = document.getElementById('puzzle');
+      const levelElement = document.getElementById('levelNumber');
+      const progressBar = document.getElementById('progressBar');
+      const movesElement = document.getElementById('moveCount');
+      const timerElement = document.getElementById('timer');
+      const hintElement = document.getElementById('levelHint');
+      const messageElement = document.getElementById('message');
+      const nextButton = document.getElementById('nextButton');
+      const profileButton = document.getElementById('profileButton');
+      const profilePanel = document.getElementById('profilePanel');
+      const profileLevel = document.getElementById('profileLevel');
+      const soundButton = document.getElementById('soundButton');
+
+      let soundEnabled = true;
+      let audioContext;
+      let musicTimer;
+      let musicStep = 0;
+      let level = loadLevel();
+      let tiles = [];
+      let moves = 0;
+      let seconds = 0;
+      let timerStarted = false;
+      let completed = false;
+      let clock;
+
+      function audioTone(frequency, startTime, duration, volume = 0.045) {
+        if (!audioContext || !soundEnabled) return;
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(frequency, startTime);
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start(startTime);
+        oscillator.stop(startTime + duration + 0.02);
+      }
+
+      function startMusic() {
+        if (!soundEnabled || !audioContext || musicTimer) return;
+        const melody = [392, 494, 587, 494, 440, 523, 659, 523];
+        const playNextNote = () => {
+          audioTone(melody[musicStep % melody.length], audioContext.currentTime, 0.42, 0.025);
+          musicStep += 1;
+        };
+        playNextNote();
+        musicTimer = window.setInterval(playNextNote, 520);
+      }
+
+      function enableAudio() {
+        if (!soundEnabled) return;
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioContext) audioContext = new AudioContextClass();
+        audioContext.resume().catch(() => {});
+        startMusic();
+      }
+
+      function playTileSound() {
+        if (!soundEnabled) return;
+        enableAudio();
+        if (!audioContext) return;
+        const playBeep = () => audioTone(880, audioContext.currentTime, 0.16, 0.12);
+        if (audioContext.state === 'running') playBeep();
+        else audioContext.resume().then(playBeep).catch(() => {});
+      }
+
+      function unlockAudio(event) {
+        if (!soundButton.contains(event.target)) enableAudio();
+      }
+
+      function loadLevel() {
+        try {
+          const saved = Number(localStorage.getItem(STORAGE_KEY));
+          return Number.isFinite(saved) && saved >= 1 ? Math.min(MAX_LEVEL, Math.floor(saved)) : 1;
+        } catch {
+          return 1;
+        }
+      }
+
+      function saveLevel() {
+        try { localStorage.setItem(STORAGE_KEY, String(level)); } catch { /* Storage may be unavailable. */ }
+      }
+
+      function getSize() { return Math.min(3 + Math.floor((level - 1) / 8), 8); }
+
+      function updateHeader() {
+        levelElement.textContent = level.toLocaleString();
+        profileLevel.textContent = level.toLocaleString();
+        progressBar.style.width = `${(level / MAX_LEVEL) * 100}%`;
+        const size = getSize();
+        hintElement.textContent = `Put the tiles in order, from 1 to ${size * size - 1}.`;
+      }
+
+      function solvedBoard(size) {
+        return Array.from({ length: size * size }, (_, index) => (index + 1) % (size * size));
+      }
+
+      function neighbors(index, size) {
+        const result = [];
+        const row = Math.floor(index / size);
+        const column = index % size;
+        if (row > 0) result.push(index - size);
+        if (row < size - 1) result.push(index + size);
+        if (column > 0) result.push(index - 1);
+        if (column < size - 1) result.push(index + 1);
+        return result;
+      }
+
+      function makePuzzle() {
+        clearInterval(clock);
+        const size = getSize();
+        tiles = solvedBoard(size);
+        let empty = tiles.length - 1;
+        let previousEmpty = -1;
+        const scrambleMoves = Math.min(80 + level * 5, 400);
+        for (let step = 0; step < scrambleMoves; step += 1) {
+          const options = neighbors(empty, size).filter(index => index !== previousEmpty);
+          const chosen = options[Math.floor(Math.random() * options.length)];
+          [tiles[empty], tiles[chosen]] = [tiles[chosen], tiles[empty]];
+          previousEmpty = empty;
+          empty = chosen;
+        }
+        moves = 0;
+        seconds = 0;
+        timerStarted = false;
+        completed = false;
+        movesElement.textContent = '0';
+        timerElement.textContent = '00:00';
+        nextButton.disabled = true;
+        puzzleElement.classList.remove('won');
+        messageElement.textContent = 'Tap a tile next to the empty space to move it.';
+        messageElement.classList.remove('success');
+        updateHeader();
+        renderBoard();
+      }
+
+      function renderBoard() {
+        const size = getSize();
+        puzzleElement.style.setProperty('--grid-size', size);
+        puzzleElement.setAttribute('aria-label', `${size} by ${size} sliding number puzzle`);
+        puzzleElement.replaceChildren();
+        const empty = tiles.indexOf(0);
+        tiles.forEach((value, index) => {
+          const tile = document.createElement('button');
+          tile.type = 'button';
+          tile.className = value === 0 ? 'tile empty' : 'tile';
+          tile.setAttribute('role', 'gridcell');
+          tile.setAttribute('aria-label', value === 0 ? 'Empty space' : `Tile ${value}`);
+          tile.textContent = value === 0 ? '' : String(value);
+          tile.disabled = completed || value === 0 || !neighbors(empty, size).includes(index);
+          tile.addEventListener('click', () => moveTile(index));
+          puzzleElement.appendChild(tile);
+        });
+      }
+
+      function startTimer() {
+        if (timerStarted) return;
+        timerStarted = true;
+        clock = setInterval(() => {
+          seconds += 1;
+          const minutes = Math.floor(seconds / 60).toString().padStart(2, '0');
+          const remainder = (seconds % 60).toString().padStart(2, '0');
+          timerElement.textContent = `${minutes}:${remainder}`;
+        }, 1000);
+      }
+
+      function moveTile(index) {
+        if (completed) return;
+        const empty = tiles.indexOf(0);
+        if (!neighbors(empty, getSize()).includes(index)) return;
+        startTimer();
+        playTileSound();
+        [tiles[empty], tiles[index]] = [tiles[index], tiles[empty]];
+        moves += 1;
+        movesElement.textContent = String(moves);
+        renderBoard();
+        if (tiles.every((value, position) => value === (position + 1) % tiles.length)) completeLevel();
+      }
+
+      function completeLevel() {
+        completed = true;
+        clearInterval(clock);
+        puzzleElement.classList.add('won');
+        renderBoard();
+        messageElement.textContent = level === MAX_LEVEL
+          ? '🎉 Congratulations! You completed all 500,000 levels!'
+          : `🎉 Congratulations! Level ${level} complete — solved in ${moves} moves!`;
+        messageElement.classList.add('success');
+        if (audioContext && soundEnabled) {
+          [523, 659, 784, 1047].forEach((frequency, index) => {
+            audioTone(frequency, audioContext.currentTime + index * 0.16, 0.32, 0.07);
+          });
+        }
+        nextButton.disabled = level === MAX_LEVEL;
+      }
+
+      function advanceLevel() {
+        if (!completed || level >= MAX_LEVEL) return;
+        level += 1;
+        saveLevel();
+        makePuzzle();
+      }
+
+      document.getElementById('shuffleButton').addEventListener('click', makePuzzle);
+      nextButton.addEventListener('click', advanceLevel);
+      soundButton.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        soundButton.textContent = soundEnabled ? '♫ Sound: on' : '♫ Sound: off';
+        soundButton.setAttribute('aria-pressed', String(soundEnabled));
+        if (soundEnabled) {
+          enableAudio();
+        } else {
+          clearInterval(musicTimer);
+          musicTimer = null;
+        }
+      });
+      document.addEventListener('pointerdown', unlockAudio);
+      document.addEventListener('keydown', unlockAudio);
+      profileButton.addEventListener('click', () => {
+        const isOpen = !profilePanel.hidden;
+        profilePanel.hidden = isOpen;
+        profileButton.setAttribute('aria-expanded', String(!isOpen));
+      });
+      document.addEventListener('click', (event) => {
+        if (!profilePanel.hidden && !profilePanel.contains(event.target) && !profileButton.contains(event.target)) {
+          profilePanel.hidden = true;
+          profileButton.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      makePuzzle();
+      window.setTimeout(() => document.getElementById('loadingScreen').classList.add('is-hidden'), 3000);
+    </script>
+  </body>
+</html>
